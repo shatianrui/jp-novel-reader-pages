@@ -36,7 +36,7 @@ if (!readerId) {
   });
 }
 
-document.getElementById("settingsBtn").addEventListener("click", toggleSettings);
+document.getElementById("settingsBtn")?.addEventListener("click", toggleSettings);
 document.getElementById("reloadBtn")?.addEventListener("click", () => {
   loadContent({ bypassCache: true }).catch((error) => {
     console.error(error);

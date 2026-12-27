@@ -72,7 +72,10 @@ function syncShelfButton() {
 
 async function loadNovelPage() {
   // Detail + chapters in parallel (Kakuyomu shares one work HTML via fetch cache).
-  const chaptersPromise = fetchNovelChapters(novelRef);
+  const chaptersPromise = fetchNovelChapters(novelRef).catch((error) => {
+    console.warn("章节预加载失败", error);
+    return { chapters: [], arcs: [] };
+  });
   const novel = await fetchNovelDetail(novelRef);
   currentNovel = novel;
   renderNovel(novel);
