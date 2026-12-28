@@ -145,9 +145,20 @@ async function loadChapters(chaptersPromise) {
     chapterError.style.display = "flex";
     chapterError.innerHTML = `
       <p>章节加载失败：${escapeHtml(error?.message || "未知错误")}</p>
-      <p>可先通过“原站查看”继续阅读，或稍后重试。</p>
-      <p><a href="${getOriginIndexUrl(novelRef)}" target="_blank" rel="noopener">打开原站目录</a>
-      · <a href="${getReadUrl(novelRef, allChapters[0]?.num || 1)}">尝试直接阅读</a></p>`;
+      <p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn-primary" id="chapterRetryBtn" type="button">站内重试</button>
+        <a href="${getReadUrl(novelRef, allChapters[0]?.num || 1)}">尝试直接阅读</a>
+        <a href="${getOriginIndexUrl(novelRef)}" target="_blank" rel="noopener">原站目录</a>
+      </p>`;
+    document.getElementById("chapterRetryBtn")?.addEventListener("click", () => {
+      chapterError.style.display = "none";
+      chapterLoading.style.display = "flex";
+      loadChapters(fetchNovelChapters(novelRef)).catch((err) => {
+        console.error(err);
+        chapterLoading.style.display = "none";
+        chapterError.style.display = "flex";
+      });
+    });
   }
 }
 

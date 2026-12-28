@@ -265,11 +265,11 @@ function showReaderError(message) {
   readerError.innerHTML = `
     <p>⚠️ ${escapeHtml(message || "内容加载失败，请稍后重试")}</p>
     <p style="margin-top:8px;font-size:14px;opacity:.85">
-      公开 CORS 代理经常失效。可打开原站阅读，或配置自建代理（localStorage.ncodeProxyBase）。
+      本站会自动尝试多个代理在站内直读；若仍失败，可重试或配置自建代理（localStorage.ncodeProxyBase）。
     </p>
     <p style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-      <button class="btn-primary" id="reloadBtn" type="button">重新加载</button>
-      <a class="btn-primary" style="display:inline-flex;align-items:center;text-decoration:none" href="${escapeAttribute(origin)}" target="_blank" rel="noopener">原站打开此话</a>
+      <button class="btn-primary" id="reloadBtn" type="button">站内重试</button>
+      <a class="btn-outline" style="display:inline-flex;align-items:center;text-decoration:none" href="${escapeAttribute(origin)}" target="_blank" rel="noopener">原站打开此话</a>
     </p>`;
   document.getElementById("reloadBtn")?.addEventListener("click", () => {
     loadContent({ bypassCache: true }).catch((error) => {

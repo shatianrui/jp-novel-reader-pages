@@ -18,6 +18,11 @@ const DEFAULT_PROXY_BUILDERS = [
   (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
   (url) => `https://proxy.cors.sh/${url}`,
   (url) => `https://cors.eu.org/${url}`,
+  (url) => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
+  (url) => `https://proxy.corsfix.com/?${encodeURIComponent(url)}`,
+  (url) => `https://corsproxy.org/?${encodeURIComponent(url)}`,
+  (url) => `https://api.cors.lol/?url=${encodeURIComponent(url)}`,
+  (url) => `https://test.cors.workers.dev/?${encodeURIComponent(url)}`,
 ];
 
 /** In-memory HTML cache (target URL → { html, expiresAt }). */
@@ -355,23 +360,26 @@ async function narouFetchOneProxy(builder) {
 async function narouFetchViaProxy(params) {
   const query = new URLSearchParams(cleanNarouParams(params, "json"));
   const apiUrl = `${NAROU_API_BASE}?${query.toString()}`;
-  const builders = reorderProxyBuilders(buildProxyCandidates(apiUrl));
   const errors = [];
 
-  const firstBatch = builders.slice(0, 2);
-  if (firstBatch.length) {
-    try {
-      return await Promise.any(firstBatch.map((builder) => narouFetchOneProxy(builder)));
-    } catch (error) {
-      errors.push("首批代理失败");
-    }
-  }
+  for (let round = 0; round < 2; round += 1) {
+    const builders = reorderProxyBuilders(buildProxyCandidates(apiUrl));
 
-  for (const builder of builders.slice(2)) {
-    try {
-      return await narouFetchOneProxy(builder);
-    } catch (error) {
-      errors.push(String(error?.message || error));
+    const firstBatch = builders.slice(0, 3);
+    if (firstBatch.length) {
+      try {
+        return await Promise.any(firstBatch.map((builder) => narouFetchOneProxy(builder)));
+      } catch (error) {
+        errors.push(`第${round + 1}轮首批代理失败`);
+      }
+    }
+
+    for (const builder of builders.slice(3)) {
+      try {
+        return await narouFetchOneProxy(builder);
+      } catch (error) {
+        errors.push(String(error?.message || error));
+      }
     }
   }
   throw new Error(`なろう API 代理全部失败：${errors.slice(0, 2).join(" | ")}`);
@@ -430,7 +438,18 @@ async function fetchViaBuilder(builder) {
   if (!response.ok) {
     throw new Error(`代理 HTTP ${response.status}`);
   }
-  const text = await response.text();
+  let text = await response.text();
+  // allorigins /get wraps the payload in JSON: { contents: "...", status: {...} }
+  if (proxyUrl.includes("allorigins.win/get")) {
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed.contents === "string") {
+        text = parsed.contents;
+      }
+    } catch (error) {
+      // not JSON, keep raw text
+    }
+  }
   if (looksLikeBlockedOrErrorPage(text)) {
     throw new Error("代理返回了无效/拦截页面");
   }
@@ -451,27 +470,30 @@ async function fetchProxyHtml(url, { bypassCache = false } = {}) {
   }
 
   const task = (async () => {
-    const builders = reorderProxyBuilders(buildProxyCandidates(url));
     const errors = [];
+    // Public proxies fail intermittently; run up to 2 full passes over the pool.
+    for (let round = 0; round < 2; round += 1) {
+      const builders = reorderProxyBuilders(buildProxyCandidates(url));
 
-    const firstBatch = builders.slice(0, 2);
-    if (firstBatch.length) {
-      try {
-        const html = await Promise.any(firstBatch.map((builder) => fetchViaBuilder(builder)));
-        writeHtmlCache(url, html);
-        return html;
-      } catch (error) {
-        errors.push("首批 HTML 代理失败");
+      const firstBatch = builders.slice(0, 3);
+      if (firstBatch.length) {
+        try {
+          const html = await Promise.any(firstBatch.map((builder) => fetchViaBuilder(builder)));
+          writeHtmlCache(url, html);
+          return html;
+        } catch (error) {
+          errors.push(`第${round + 1}轮首批代理失败`);
+        }
       }
-    }
 
-    for (const builder of builders.slice(2)) {
-      try {
-        const html = await fetchViaBuilder(builder);
-        writeHtmlCache(url, html);
-        return html;
-      } catch (error) {
-        errors.push(String(error?.message || error));
+      for (const builder of builders.slice(3)) {
+        try {
+          const html = await fetchViaBuilder(builder);
+          writeHtmlCache(url, html);
+          return html;
+        } catch (error) {
+          errors.push(String(error?.message || error));
+        }
       }
     }
 
